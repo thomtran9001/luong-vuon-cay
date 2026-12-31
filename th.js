@@ -8,19 +8,19 @@ const thZero=()=>Object.fromEntries(TH_COT.map(k=>[k,0]));
 const thAdd=list=>list.reduce((a,r)=>{TH_COT.forEach(k=>a[k]+=r[k]||0);return a},thZero());
 function thDong(o){const r={...thZero(),...o};r.tong=r.ltg+r.hccb+r.kpit+r.truyt+r.lsl+r.lle+r.bom+r.tq+r.klg;r.tcong=r.tong+r.tac;r.tru=r.dp+r.bh+r.truy+r.tru_ac+r.khac+r.thue;r.con=r.tcong-r.tru;return r}
 function thNhom(D){
-  const gt=g=>thDong(D.gt.filter(x=>x.p.g===g).reduce((a,{p,c,t})=>{const add=(k,v)=>a[k]=(a[k]||0)+v;add('cong',c.I);add('ltg',c.J);add('hccb',c.K);add('kpihs',nz(p.kpi));add('kpit',c.O);add('truyt',c.Q);add('lle',t.AB);add('ac',c.S);add('tac',c.T);add('dp',c.V);add('bh',c.W);add('truy',c.X);add('thue',c.AB);return a},{}));
+  const gt=g=>thDong(D.gt.filter(x=>x.p.g===g).reduce((a,{p,c,t})=>{const add=(k,v)=>a[k]=(a[k]||0)+v;add('cong',c.I);add('ltg',c.J);add('hccb',c.K);add('kpihs',nz(p.kpi));add('kpit',c.O);add('truyt',c.Q);add('lle',t.AB);add('ac',c.S);add('tac',c.T);add('dp',c.V);add('bh',c.W);add('truy',c.X);add('thue',c.AB);add('khac',PSD().items.reduce((s,[k])=>s+nz(p[k]),0));return a},{}));
   const s=(a,f)=>a.reduce((x,r)=>x+f(r),0),k=D.kt,kc_=D.ktcb,b=D.bx;
   return [
     ['I','Khu vực sản xuất kinh doanh',[
       ['Gián tiếp và phục vụ sản xuất',gt('gt')],['Nhóm trưởng (TT) khai thác mủ cao su',gt('nt')],['Bảo vệ vườn cây',gt('bv')],
-      ['Công nhân khai thác mủ cao su',thDong({cong:s(k,r=>r.cong),lsl:s(k,r=>r.lsp),lle:s(k,r=>r.tle),bom:s(k,r=>r.tbom),tq:s(k,r=>r.ttq),klg:s(k,r=>r.tkl),ac:s(k,r=>r.cong),tac:s(k,r=>r.af),dp:s(k,r=>r.dp),bh:s(k,r=>r.bhxh),truy:s(k,r=>r.tt),tru_ac:s(k,r=>r.ak),khac:s(k,r=>r.ma+r.bhn+r.ul+r.uh),thue:s(k,r=>r.thue)})],
-      ['Lương bốc xếp',thDong({lsl:s(b,x=>x.r.g.kd.tien+x.r.g.vt.tien),dp:s(b,x=>x.r.dp),bh:s(b,x=>x.r.bh),truy:s(b,x=>nz(x.w.truy)),tru_ac:s(b,x=>nz(x.w.anca)),thue:s(b,x=>nz(x.w.thue))})]]],
+      ['Công nhân khai thác mủ cao su',thDong({cong:s(k,r=>r.cong),lsl:s(k,r=>r.lsp),lle:s(k,r=>r.tle),bom:s(k,r=>r.tbom),tq:s(k,r=>r.ttq),klg:s(k,r=>r.tkl),ac:s(k,r=>r.cong),tac:s(k,r=>r.af),dp:s(k,r=>r.dp),bh:s(k,r=>r.bhxh),truy:s(k,r=>r.tt),tru_ac:s(k,r=>r.ak),khac:s(k,r=>r.ma+r.bhn+psTong(r)+r.ul+r.uh),thue:s(k,r=>r.thue)})],
+      ['Lương bốc xếp',thDong({lsl:s(b,x=>x.r.g.kd.tien+x.r.g.vt.tien),dp:s(b,x=>x.r.dp),bh:s(b,x=>x.r.bh),truy:s(b,x=>nz(x.w.truy)),tru_ac:s(b,x=>nz(x.w.anca)),thue:s(b,x=>nz(x.w.thue)),khac:s(b,x=>PSD().items.reduce((a,[k])=>a+nz(x.w[k]),0))})]]],
     ['II','Khu vực kiến thiết cơ bản',[
       ['Nhóm trưởng (TT) chăm sóc cao su',gt('ktnt')],['Bảo vệ vườn cây',gt('ktbv')],
-      ['Công nhân chăm sóc cao su',thDong({klg:s(kc_,r=>ktNguon(r).dt.ktt),dp:s(kc_,r=>ktNguon(r).dt.ktdp)})],
+      ['Công nhân chăm sóc cao su',thDong({klg:s(kc_,r=>ktNguon(r).dt.ktt),dp:s(kc_,r=>ktNguon(r).dt.ktdp),khac:s(kc_,r=>ktTru(r,'dt'))})],
       ['Lương bốc xếp',thDong({lsl:s(b,x=>x.r.g.kc.tien)})]]],
-    ['III','Khu vực nguồn xen canh',[['Bảo vệ vườn cây',thDong({})],['Công nhân chăm sóc cao su',thDong({klg:s(kc_,r=>ktNguon(r).xc.ktt),dp:s(kc_,r=>ktNguon(r).xc.ktdp)})]]],
-    ['IV','Khu vực vườn ngưng đầu tư kéo dài',[['Công nhân chăm sóc cao su',thDong({klg:s(kc_,r=>ktNguon(r).nd.ktt),dp:s(kc_,r=>ktNguon(r).nd.ktdp)})]]]];
+    ['III','Khu vực nguồn xen canh',[['Bảo vệ vườn cây',thDong({})],['Công nhân chăm sóc cao su',thDong({klg:s(kc_,r=>ktNguon(r).xc.ktt),dp:s(kc_,r=>ktNguon(r).xc.ktdp),khac:s(kc_,r=>ktTru(r,'xc'))})]]],
+    ['IV','Khu vực vườn ngưng đầu tư kéo dài',[['Công nhân chăm sóc cao su',thDong({klg:s(kc_,r=>ktNguon(r).nd.ktt),dp:s(kc_,r=>ktNguon(r).nd.ktdp),khac:s(kc_,r=>ktTru(r,'nd'))})]]]];
 }
 function thLuong(){
   const G=thNhom(thData()),all=thAdd(G.flatMap(g=>g[2].map(x=>x[1])));

@@ -76,6 +76,8 @@ main{flex:1 1 auto;min-width:0;overflow:auto;padding:22px 28px 48px;display:flex
 .banner{border-radius:12px;padding:11px 16px;line-height:1.5;display:flex;flex-wrap:wrap;gap:4px 12px}
 .banner.nm{background:var(--nm-bg);border:1px solid #BFE0E4;color:var(--nm-fg)}
 .banner.lock{background:var(--lock-bg);border:1px solid #D4CCF2;color:var(--lock-fg)}
+.banner.bad{background:var(--bad-bg);border:1px solid #F2B8B2;color:var(--bad-fg)}
+td.am,td.am b{background:var(--bad-bg)!important;color:var(--bad-fg)!important;font-weight:700}
 .banner.warn{background:var(--warn-bg);border:1px solid #F0DCA8;color:var(--new-fg)}
 .tw{overflow-x:auto;margin-top:12px}
 table{width:100%;border-collapse:collapse;min-width:820px}
@@ -156,6 +158,7 @@ tr.tot td.sk{background:var(--acc-d)}
 <script src="dg.js"></script>
 <script src="cn.js"></script>
 <script src="le.js"></script>
+<script src="ps.js"></script>
 <script src="t11data.js"></script>
 <script src="t11.js"></script>
 <script src="thngaydata.js"></script>
@@ -262,7 +265,7 @@ function calcAll(){
     const tkl=Math.round(w.ckl*pa.kl);
     const a1tt=a1q*P.n1*hx;
     return {w,key,P,hx,n1,n2,dt,dn,tay,tuoi,quy,qk,qkT,quyT,nuoc:n1+n2,lsp,le,tle,q,r:w.tn,pckv,ttq:0,ckl:w.ckl,tkl,cong:w.cong,
-      tt:w.bhOn===false?0:w.tt,bhOn:w.bhOn!==false,ma:w.ma,bhn:w.bhn,ul:w.ul,uh:w.uh,npt:w.npt,a1q,a1tt,a1dp:Math.round(a1tt*pa.dp),
+      tt:w.bhOn===false?0:w.tt,bhOn:w.bhOn!==false,ma:w.ma,bhn:w.bhn,...Object.fromEntries(psThem().map(([k])=>[k,+w[k]||0])),ul:w.ul,uh:w.uh,npt:w.npt,a1q,a1tt,a1dp:Math.round(a1tt*pa.dp),
       kc:w.kcong,ktt:Math.round(w.kcong*KTCB_GIA)};
   });
   const gb={},gq={},gn={};rows.forEach(r=>{gn[r.key]=(gn[r.key]||0)+r.nuoc;if(r.w.bom)gb[r.key]=(gb[r.key]||0)+1;if(r.w.tq)gq[r.key]=(gq[r.key]||0)+1});
@@ -278,13 +281,18 @@ function calcAll(){
     r.ak=r.af;r.gtbt=pa.gt;r.pckvT=pa.pk;r.gtnpt=r.npt*pa.gn;
     r.tntt=Math.round(Math.max(0,r.ag-r.bhxh-r.tt-r.ak-r.uh-r.gtbt-r.pckvT-r.gtnpt));
     r.thue=thueTn(r.tntt);
-    r.tkt=r.dp+r.bhxh+r.tt+r.ak+r.ma+r.bhn+r.ul+r.thue+r.uh;
+    r.tkt=r.dp+r.bhxh+r.tt+r.ak+r.ma+r.bhn+psTong(r)+r.ul+r.thue+r.uh;
     r.net=r.ag-r.tkt;
     r.ktdp=Math.round(r.ktt*pa.dp);r.ktnet=r.ktt-r.ktdp;r.a1net=r.a1tt-r.a1dp;
   });
   return rows;
 }
-const sum=(rs,k)=>rs.reduce((a,r)=>a+r[k],0);
+const sum=(rs,k)=>rs.reduce((a,r)=>a+(r[k]||0),0);
+/* Cảnh báo lương thực nhận bị âm (khấu trừ lớn hơn số được thanh toán). ds: [{ten,noi,so}] */
+const amKx=rs=>rs.filter(r=>Math.round(r.net)<0).map(r=>({ten:r.w.name,noi:team(r.w.team).name+' · '+r.w.kv,so:r.net}));
+const amBx=()=>bxRows().filter(x=>Math.round(x.r.con)<0).map(x=>({ten:x.w.name,noi:'Bốc xếp',so:x.r.con}));
+const amGt=()=>gtRows().map(x=>({ten:x.p.name,noi:'Gián tiếp',so:gtCalc(x.p).AD})).filter(x=>x.so<0);
+const canhAm=ds=>ds.length?`<div class="banner bad" role="alert"><b>⚠ ${ds.length} người lao động có tiền lương thực nhận bị âm</b><span>Khoản khấu trừ đang lớn hơn số được thanh toán, kiểm tra lại trước khi chốt: ${ds.slice(0,10).map(x=>`${esc(x.ten)} (${x.noi}): <b>${vn(x.so)} đ</b>`).join('; ')}${ds.length>10?`; và ${ds.length-10} người khác`:''}.</span></div>`:'';
 /* KTCB theo nguồn: phần chia là số minh họa, tổng các nguồn bằng số chung */
 const NGUON=[['xc','Nguồn xen canh'],['dt','Nguồn dự toán'],['nd','Vườn ngưng đầu tư kéo dài']];
 function ktNguon(r){
@@ -398,14 +406,19 @@ function htTable(rows){
   return `<section class="card"><h2>Hạch toán sản lượng mủ quy khô</h2><div class="sub">Mỗi loại mủ: thành tiền = ROUND(quy khô × đơn giá × hệ số XL). Sản lượng ở đây không gồm phần A1. Ngày lễ: ${tenLe()} (chọn ở tab Lương khai thác).</div><div class="tw"><table style="min-width:1700px"><thead>${(cap=>hd([H('Họ và tên','sk'),H('XL KT'),['Sản lượng ngày thường',[...LOAI.map(l=>[l[1],cap()]),['Cộng',cap()]]],['Sản lượng ngày lễ',cap()]]))(()=>[H('Quy khô (kg)','r'),H('Thành tiền','r')])}</thead><tbody>${body}</tbody></table></div></section>`;
 }
 const NGAY=Array.from({length:24},(_,i)=>i+1);
+/* Ngày không có SP: đội tự chọn ký hiệu (không có SP, vì SP lấy từ app nhà máy) */
+function oCong(w,d,lk){
+  const id='cckt.'+S.month+'.'+w.id+'.'+d,v=(((S.cckt||{})[S.month]||{})[w.id]||{})[d]||'';
+  return `<td class="cc"><select class="ccs" id="${id}" data-bind="x" data-t="s" data-p="${id}" ${lk?'disabled':''} aria-label="${esc(w.name)} ngày ${d}">${CODES.filter(([k])=>k!=='SP').map(([k,l])=>`<option value="${k}" title="${l}" ${v===k?'selected':''}>${k||'·'}</option>`).join('')}</select></td>`;
+}
 function ccTable(rows){
-  const ng=laT11()?Array.from({length:30},(_,i)=>i+1):NGAY;
-  const di=r=>{if(laT11())return d=>r.days[d-1]==='1';const n=+r.w.id.slice(1),bo=new Set();for(let i=0;bo.size<24-r.w.cong;i++)bo.add((n*5+i*7)%24+1);return d=>!bo.has(d)};
+  const [y,m]=S.month.split('-').map(Number),ng=Array.from({length:new Date(y,m,0).getDate()},(_,i)=>i+1),lk=isLocked();
+  const di=r=>{if(laT11())return d=>r.days[d-1]==='1';const n=+r.w.id.slice(1),bo=new Set();for(let i=0;bo.size<24-r.w.cong;i++)bo.add((n*5+i*7)%24+1);return d=>d<=NGAY.length&&!bo.has(d)};
   let body='';
   groups(rows).forEach(g=>g.kvs.forEach(k=>{
     body+=`<tr class="t1">${skCell(g.t.name+' · '+k.kv)}${'<td></td>'.repeat(ng.length)}<td class="r">${vn(sum(k.rows,'cong'))}</td><td></td></tr>`;
-    k.rows.forEach((r,i)=>{const co=di(r);body+=`<tr>${skCell((i+1)+'. '+esc(r.w.name))}${ng.map(d=>`<td>${co(d)?'SP':''}</td>`).join('')}<td class="r"><b>${vn(r.w.cong)}</b></td><td>${inTxt('ccgc.'+S.month+'.'+r.w.id,((S.ccgc||{})[S.month]||{})[r.w.id],'Ghi chú '+r.w.name,240)}</td></tr>`})}));
-  return `${kyHieu([['SP','Lương sản phẩm, tối đa 1 công/ngày']])}<section class="card"><h2>Bảng chấm công · ngày 01 đến ${ng.length}</h2><div class="sub">SP = công lương sản phẩm, tối đa 1 công/ngày. ${laT11()?'Số tháng 11 theo file đã chốt.':'Ngày trong bản mẫu là minh họa, tổng công khớp với Tính lương.'}</div><div class="tw"><table style="min-width:1700px"><thead>${hd([H('Họ và tên','sk'),['Ngày trong tháng',ng.map(d=>H(d,'ng'))],H('Công SP','r'),H('Ghi chú','kn')])}</thead><tbody>${body}</tbody></table></div></section>`;
+    k.rows.forEach((r,i)=>{const co=di(r);body+=`<tr>${skCell((i+1)+'. '+esc(r.w.name))}${ng.map(d=>co(d)?'<td class="cc">SP</td>':oCong(r.w,d,lk)).join('')}<td class="r"><b>${vn(r.w.cong)}</b></td><td>${inTxt('ccgc.'+S.month+'.'+r.w.id,((S.ccgc||{})[S.month]||{})[r.w.id],'Ghi chú '+r.w.name,240)}</td></tr>`})}));
+  return `<div class="lg"><span><i class="o-nhap"></i>Ngày không có SP: đội chọn ký hiệu theo thực tế</span></div>${kyHieu(CODES.slice(1))}<section class="card"><h2>Bảng chấm công · ngày 01 đến ${ng.length}</h2><div class="sub">SP = công lương sản phẩm, tối đa 1 công/ngày. Ngày không có SP để trống, đội tự điền (Ô, KL…). ${laT11()?'Số tháng 11 theo file đã chốt.':'Ngày trong bản mẫu là minh họa, tổng công khớp với Tính lương.'}</div><div class="tw"><table class="cct" style="min-width:1900px"><thead>${hd([H('Họ và tên','sk'),['Ngày trong tháng',ng.map(d=>H(d,'ng'))],H('Công SP','r'),H('Ghi chú','kn')])}</thead><tbody>${body}</tbody></table></div></section>`;
 }
 
 /* Bốc xếp, Gián tiếp: nằm ở bxgt.js */
@@ -444,11 +457,11 @@ const KX=[
 const skCell=(inner,cls)=>`<td class="sk ${cls||''}" style="min-width:210px">${inner}</td>`;
 function kxCells(a,lvl,lk){
   return KX.map(c=>{
-    if(lvl==='w'){const r=a[0];let v=c.k==='xl'?r.w.xl:r[c.k];
+    if(lvl==='w'){const r=a[0];let v=c.k==='xl'?r.w.xl:c.ps?r[c.k]||0:r[c.k];
       if(c.txt)return `<td>${v}</td>`;
       if(c.inp&&!lk)return `<td class="r"><input class="inp num" style="width:${c.k==='ha'||c.k==='npt'?60:92}px;height:30px" data-bind="inp" data-f="${c.k}" data-id="${r.w.id}" value="${v?vn(v,c.d||0):''}" placeholder="0" aria-label="${c.l} ${esc(r.w.name)}"></td>`;
-      return `<td class="r">${c.b?'<b>'+vn(v,c.d||0)+'</b>':vn(v,c.d||0)}</td>`}
-    return c.sum?`<td class="r">${vn(a.reduce((s,r)=>s+r[c.k],0),c.d||0)}</td>`:'<td></td>';
+      return `<td class="r${c.k==='net'&&Math.round(v)<0?' am':''}">${c.b?'<b>'+vn(v,c.d||0)+'</b>':vn(v,c.d||0)}</td>`}
+    return c.sum?`<td class="r">${vn(sum(a,c.k),c.d||0)}</td>`:'<td></td>';
   }).join('');
 }
 function tlScreen(){
@@ -461,17 +474,17 @@ function tlScreen(){
   let top='';
   if(tab==='ht'||tab==='cc')return `<div class="bar">${bar}<span class="ill">SỐ MINH HỌA</span></div>${lockBanner()}${tab==='ht'?htTable(rows):ccTable(rows)}`;
   const pr=r=>Math.round(r*1);
-  const stats=tab==='kt'?[['Công KTCB',vn(sum(nk,'kc'),2)],['Đơn giá công (đ)',vn(KTCB_GIA)],['Thành tiền',vn(sum(nk,'ktt'))],['Số tiền còn nhận',vn(sum(nk,'ktnet'))]]:
+  const stats=tab==='kt'?[['Công KTCB',vn(sum(nk,'kc'),2)],['Đơn giá công (đ)',vn(KTCB_GIA)],['Thành tiền',vn(sum(nk,'ktt'))],['Số tiền còn nhận',vn(rows.reduce((a,r)=>a+ktCon(r,S.tab.kt),0))]]:
     tab==='a1'?[['Quy khô A1 (kg)',vn(sum(rows,'a1q'),3)],['Thành tiền A1 (không làm tròn)',vn(sum(rows,'a1tt'),2)],['ĐPCĐ 0,5%',vn(sum(rows,'a1dp'))],['Số tiền còn nhận',vn(sum(rows,'a1net'),2)]]:
     [['Số công',vn(sum(rows,'cong'))],['Mủ tươi (kg)',vn(sum(rows,'tuoi'),1)],['Tổng tiền lương',vn(sum(rows,'ad'))],['Tổng được thanh toán',vn(sum(rows,'ag'))],['Số tiền còn nhận',vn(sum(rows,'net'))]];
   let body='',head='',ncol=0;
   if(tab==='kt'){
-    head=hd([H('Họ và tên','sk'),['Chăm sóc vườn cây',[TH('Số công','app',1),TH('Đơn giá công','app',1),TH('Thành tiền','cal',1)]],['Khấu trừ',[TH('ĐPCĐ 0,5%','cal',1)]],TH('Số tiền còn nhận','cal',1)]);ncol=6;
-    const co=nk.filter(r=>r.kc>0),dong=a=>`<td class="r">${vn(a.length)}</td><td class="r">${vn(sum(a,'kc'),2)}</td><td class="r">${vn(sum(a,'ktt'))}</td><td class="r">${vn(sum(a,'ktdp'))}</td><td class="r">${vn(sum(a,'ktnet'))}</td>`;
-    top=`<section class="card"><h2>Bảng tổng hợp · ${tenNguon}</h2><div class="tw"><table style="min-width:760px"><thead>${hd([H('Đội · Khu vực','sk'),TH('Số người','',1),['Chăm sóc vườn cây',[TH('Số công','',1),TH('Thành tiền','',1)]],['Khấu trừ',[TH('ĐPCĐ 0,5%','',1)]],TH('Số tiền còn nhận','',1)])}</thead><tbody>${groups(co).map(g=>g.kvs.map(k=>`<tr>${skCell(g.t.name+' · '+k.kv)}${dong(k.rows)}</tr>`).join('')).join('')}${co.length?`<tr class="tot">${skCell('TỔNG CỘNG')}${dong(co)}</tr>`:'<tr><td colspan="6" class="ph">Không có dữ liệu.</td></tr>'}</tbody></table></div></section>`;
+    head=hd([H('Họ và tên','sk'),['Chăm sóc vườn cây',[TH('Số công','app',1),TH('Đơn giá công','app',1),TH('Thành tiền','cal',1)]],['Khấu trừ',[TH('ĐPCĐ 0,5%','cal',1),...PSD().items.map(x=>TH(esc(x[1]),'hand',1))]],TH('Số tiền còn nhận','cal',1)]);ncol=6+PSD().items.length;
+    const co=nk.filter(r=>r.kc>0),oPs=a=>PSD().items.map(([k])=>`<td class="r">${vn(a.reduce((x,r)=>x+ktO(r,k,S.tab.kt),0))}</td>`).join(''),dong=a=>`<td class="r">${vn(a.length)}</td><td class="r">${vn(sum(a,'kc'),2)}</td><td class="r">${vn(sum(a,'ktt'))}</td><td class="r">${vn(sum(a,'ktdp'))}</td>${oPs(a)}<td class="r">${vn(a.reduce((x,r)=>x+ktCon(r,S.tab.kt),0))}</td>`;
+    top=`<section class="card"><h2>Bảng tổng hợp · ${tenNguon}</h2><div class="tw"><table style="min-width:760px"><thead>${hd([H('Đội · Khu vực','sk'),TH('Số người','',1),['Chăm sóc vườn cây',[TH('Số công','',1),TH('Thành tiền','',1)]],['Khấu trừ',[TH('ĐPCĐ 0,5%','',1),...PSD().items.map(x=>TH(esc(x[1]),'',1))]],TH('Số tiền còn nhận','',1)])}</thead><tbody>${groups(co).map(g=>g.kvs.map(k=>`<tr>${skCell(g.t.name+' · '+k.kv)}${dong(k.rows)}</tr>`).join('')).join('')}${co.length?`<tr class="tot">${skCell('TỔNG CỘNG')}${dong(co)}</tr>`:'<tr><td colspan="6" class="ph">Không có dữ liệu.</td></tr>'}</tbody></table></div></section>`;
     groups(co).forEach(g=>g.kvs.forEach(k=>{const a=k.rows;
-      body+=`<tr class="t1">${skCell(g.t.name+' · '+k.kv+' · '+a.length+' người')}<td class="r">${vn(sum(a,'kc'),2)}</td><td></td><td class="r">${vn(sum(a,'ktt'))}</td><td class="r">${vn(sum(a,'ktdp'))}</td><td class="r">${vn(sum(a,'ktnet'))}</td></tr>`;
-      a.forEach((r,i)=>body+=`<tr>${skCell((i+1)+'. '+esc(r.w.name)+'<div class="sub">CCCD '+r.w.cccd+'</div>')}<td class="r">${vn(r.kc,2)}</td><td class="r">${vn(KTCB_GIA)}</td><td class="r">${vn(r.ktt)}</td><td class="r">${vn(r.ktdp)}</td><td class="r"><b>${vn(r.ktnet)}</b></td></tr>`)}));
+      body+=`<tr class="t1">${skCell(g.t.name+' · '+k.kv+' · '+a.length+' người')}<td class="r">${vn(sum(a,'kc'),2)}</td><td></td><td class="r">${vn(sum(a,'ktt'))}</td><td class="r">${vn(sum(a,'ktdp'))}</td>${oPs(a)}<td class="r">${vn(a.reduce((x,r)=>x+ktCon(r,S.tab.kt),0))}</td></tr>`;
+      a.forEach((r,i)=>body+=`<tr>${skCell((i+1)+'. '+esc(r.w.name)+'<div class="sub">CCCD '+r.w.cccd+'</div>')}<td class="r">${vn(r.kc,2)}</td><td class="r">${vn(KTCB_GIA)}</td><td class="r">${vn(r.ktt)}</td><td class="r">${vn(r.ktdp)}</td>${oPs([r])}<td class="r${Math.round(ktCon(r,S.tab.kt))<0?' am':''}"><b>${vn(ktCon(r,S.tab.kt))}</b></td></tr>`)}));
   }else if(tab==='a1'){
     head=hd([H('Họ và tên','sk'),['Xếp loại kỹ thuật',[TH('XL KT','app'),TH('Hệ số XL','app',1)]],['Mủ nước loại 1 giữ lại',[TH('Quy khô A1 (kg)','nm',1),TH('Đơn giá','cal',1),TH('Thành tiền (không làm tròn)','cal',1)]],['Khấu trừ',[TH('ĐPCĐ 0,5%','cal',1)]],TH('Số tiền còn nhận','cal',1)]);ncol=8;
     G.forEach(g=>g.kvs.forEach(k=>{const a=k.rows.filter(r=>r.a1q>0);if(!a.length)return;
@@ -482,7 +495,7 @@ function tlScreen(){
     head=hd([H('Họ và tên','sk'),['Xếp loại',[c('xl'),c('hx')]],['Hệ số',[c('q','Lương cơ bản'),c('r','TN vượt khung')]],
       tl('le','tle','Lương sản lượng ngày lễ'),tl('quyT','lsp','Lương sản lượng ngày thường'),['Lương tự quản',[c('ha','Diện tích (ha)'),c('ttq','Thành tiền')]],['Lương khối lượng',[c('ckl','Công'),c('tkl','Thành tiền')]],tl('bomkg','tbom','Lương bơm mủ'),
       c('ad','Tổng tiền lương được hưởng'),['Tiền ăn ca',[c('cong','Số công'),c('af','Số tiền')]],c('ag'),
-      ['Các khoản khấu trừ',[c('dp'),c('bhxh'),c('tt'),c('ak','Tiền ăn ca'),c('ma'),c('bhn'),c('ul'),c('thue'),c('uh'),['Giảm trừ gia cảnh',[c('gtbt','Bản thân'),c('pckvT','Phụ cấp KV'),c('npt','Số người phụ thuộc'),c('gtnpt','Giảm trừ NPT')]],c('tntt'),c('tkt','Tổng cộng')]],
+      ['Các khoản khấu trừ',[c('dp'),c('bhxh'),c('tt'),c('ak','Tiền ăn ca'),c('ma'),c('bhn'),...psThem().map(x=>c(x[0])),c('ul'),c('thue'),c('uh'),['Giảm trừ gia cảnh',[c('gtbt','Bản thân'),c('pckvT','Phụ cấp KV'),c('npt','Số người phụ thuộc'),c('gtnpt','Giảm trừ NPT')]],c('tntt'),c('tkt','Tổng cộng')]],
       c('net','Số tiền còn được nhận')]);ncol=KX.length+1;
     G.forEach(g=>g.kvs.forEach(k=>{const a=k.rows;
       body+=`<tr class="t1">${skCell(g.t.name+' · '+k.kv+' · '+a.length+' người')}${kxCells(a,'g',lk)}</tr>`;
@@ -495,6 +508,7 @@ function tlScreen(){
     a1:'Lương A1 = sản lượng quy khô giữ lại × đơn giá mủ nước loại 1 của khu vực × hệ số XL. Không làm tròn sản lượng và thành tiền, chỉ làm tròn ĐPCĐ.'}[tab];
   return `<div class="bar">${bar}<div class="row"><span class="ill">SỐ MINH HỌA</span>${ctl}<button type="button" class="btn" data-act="export">Xuất Excel</button></div></div>
 ${lockBanner()}
+${tab==='kx'?canhAm(amKx(rows)):tab==='kt'?canhAm(amKt(rows)):''}
 ${tab==='kx'?leCard():''}
 <div class="stats">${stats.map(s=>`<div class="stat"><div class="l">${s[0]}</div><div class="v">${s[1]}</div></div>`).join('')}</div>
 ${top}
@@ -507,6 +521,9 @@ ${top}
 /* ---------- 4. Tham số ---------- */
 function dgScreen(){
   const adm=canAdmin();let tab={dg:'gia',bm:'bt',ts:'ts'}[S.screen];if(!adm&&tab==='ts')tab='gia';
+  const tsBang=S.screen==='ts'&&adm?tabs('ts',[['tham','Tham số lương'],['ps','Phát sinh']]):'';
+  if(tsBang&&!S.tab.ts)return S.tab.ts='tham',dgScreen();
+  if(tsBang&&S.tab.ts==='ps')return `<div class="bar">${tsBang}<span class="ill">SỐ MINH HỌA</span></div>${psScreen()}`;
   const ks=[];TEAMS.forEach(t=>t.kvs.forEach(kv=>{if(S.W.filter(visible).some(w=>w.team===t.id&&w.kv===kv))ks.push([t.id+'|'+kv,t,kv])}));
   const months=Object.keys(S.prices).sort();
   const f=(n)=>vn(n);
@@ -544,7 +561,7 @@ ${S.role!=='admin'?'<div class="sub" style="margin-top:12px">Chỉ tài khoản 
 <input class="inp num" data-bind="pfgt" placeholder="Giá trị mới" value="${esc(S.pf.gt)}" aria-label="Giá trị mới"><button type="button" class="btn pri" data-act="addparam">Thêm dòng</button></div>
 <div class="sub" style="margin-top:8px">Dòng có ngày áp dụng sau cuối tháng đang xem thì chưa ảnh hưởng tháng đó.</div>`}</section>`;
   }
-  return `<div class="bar"><span></span><span class="ill">SỐ MINH HỌA</span></div>${tab==='gia'?'':lockBanner()}${inner}${adm?'':'<div class="sub" style="margin-top:10px">Bạn đang xem với vai trò tổ trưởng: chỉ thấy khu vực được gán, giao diện giống web hiện tại. Mục Tham số chỉ dành cho Quản trị và Kế toán.</div>'}`;
+  return `<div class="bar">${tsBang||'<span></span>'}<span class="ill">SỐ MINH HỌA</span></div>${tab==='gia'?'':lockBanner()}${inner}${adm?'':'<div class="sub" style="margin-top:10px">Bạn đang xem với vai trò tổ trưởng: chỉ thấy khu vực được gán, giao diện giống web hiện tại. Mục Tham số chỉ dành cho Quản trị và Kế toán.</div>'}`;
 }
 
 /* ---------- 5. Đồng bộ ---------- */
@@ -574,6 +591,7 @@ function modal(){
   const rows=calcAll();
   return `<div class="ov" data-act="closem"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mh" data-stop="1"><h2 id="mh">Hoàn tất tháng 12/2026?</h2>
 <div>Thực lĩnh toàn bộ: <b>${vn(sum(rows,'net'))} đ</b> cho ${rows.length} công nhân. Sau khi hoàn tất, ô nhập bị khóa, số liệu được chụp lại như file tháng bây giờ.</div>
+${canhAm([...amKx(rows),...amKt(ktRows()),...amBx(),...amGt()])}
 <div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="closem">Để sau</button><button type="button" class="btn vio" data-act="finishok">Hoàn tất tháng</button></div></div></div>`;
 }
 function render(){
@@ -584,6 +602,7 @@ function render(){
   try{window.claude?.hot?.snapshot(()=>({S}))}catch(e){}
 }
 function draw(){
+  psCot();
   document.body.classList.toggle('doi',!user().all);
   const f=document.activeElement,id=f&&f.id,pos=f&&f.selectionStart;
   const m={th:slScreen,ct:tlScreen,kt:tlScreen,bx:khungScreen,gt:khungScreen,thop:khungScreen,mbl:mblScreen,cn:cnScreen,dg:dgScreen,bm:dgScreen,ts:dgScreen,xl:xlScreen,db:dbScreen,nd:ndScreen,nk:nkScreen}[S.screen]||phScreen;

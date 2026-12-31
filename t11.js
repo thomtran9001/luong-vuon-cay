@@ -27,14 +27,16 @@ function t11Snap(){
   return {rows,W:rows.map(r=>r.w),params:S.params,tqha,tqgia,ratio:S.ratio,hsLe:3,bx:{w:[],dm:S.bx.dm,bk:{}},gt:{p:[]},prices:JSON.parse(JSON.stringify(S.prices)),pricesLe:{...S.pricesLe}};
 }
 /* Chăm sóc KTCB: tháng 11 có người không làm khai thác nên là danh sách riêng */
-function ktRows(){
+function ktRows(tatCa){
+  const psKt=((S.snap||{})[T11M]||{}).kt||{}; /* khoản Phát sinh của KTCB tháng 11 */
   if(!laT11())return calcAll();
   const id={};T11.W.forEach((x,i)=>id[x.team+'|'+x.cccd]='t'+i);
   return T11.KT.map((e,i)=>{
+    const ma=id[e.team+'|'+e.cccd]||'k'+i;
     const o=a=>({kc:a[0],ktt:a[1],ktdp:a[2],ktnet:a[3]}),ng={xc:o(e.ng.xc),dt:o(e.ng.dt),nd:o(e.ng.nd)};
     const all={kc:0,ktt:0,ktdp:0,ktnet:0};Object.values(ng).forEach(n=>Object.keys(all).forEach(k=>all[k]+=n[k]));ng.all=all;
-    return {w:{id:id[e.team+'|'+e.cccd]||'k'+i,name:e.name,cccd:e.cccd,team:e.team,kv:e.kv},q:e.q,ng,...all};
-  }).filter(r=>visible(r.w));
+    return {w:{id:ma,name:e.name,cccd:e.cccd,team:e.team,kv:e.kv,...psKt[ma]},q:e.q,ng,...all};
+  }).filter(r=>tatCa||visible(r.w));
 }
 /* Nhãn "số minh họa" không đúng với tháng 11 */
 function nhanT11(){
