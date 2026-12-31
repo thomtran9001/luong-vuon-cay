@@ -12,7 +12,7 @@ const MAU=[
  {id:'tuoi',g:'kt',ten:'Tổng hợp sản lượng mủ tươi',s:['th','tuoi'],tieuDe:'TỔNG HỢP SẢN LƯỢNG MỦ TƯƠI',ky:['Lập biểu','Đội trưởng']},
  {id:'quy',g:'kt',ten:'Tổng hợp sản lượng quy khô',s:['th','quy'],tieuDe:'TỔNG HỢP SẢN LƯỢNG MỦ QUY KHÔ',ky:['Lập biểu','Đội trưởng']},
  {id:'thcc',g:'kt',ten:'Tổng hợp chấm công',s:['th','cc'],tieuDe:'TỔNG HỢP CHẤM CÔNG',ky:['Lập biểu','Đội trưởng']},
- {id:'kv',g:'kt',ten:'Tổng hợp sản lượng khu vực',s:['th','kv'],tieuDe:'TỔNG HỢP SẢN LƯỢNG THEO KHU VỰC',ky:['Lập biểu','Đội trưởng']},
+ {id:'kv',g:'kt',ten:'Tổng hợp sản lượng khu vực',s:['th','kv'],tieuDe:'BẢNG TỔNG HỢP SẢN LƯỢNG KHAI THÁC',ky:['Nhân viên đội','Đội trưởng','Nhà máy CBCS','Phòng QLCL','KCS'],build:bangKvIn},
  {id:'bth',g:'kt',ten:'Tổng hợp thanh toán tiền lương (Bảng TH)',s:['th','tl'],tieuDe:'BẢNG TỔNG HỢP THANH TOÁN TIỀN LƯƠNG',...MAU01,ky:KY7},
  {id:'ktcb',g:'ktcb',ten:'Bảng lương chăm sóc vườn cây KTCB (xen canh, dự toán, ngưng đầu tư)',...MAU01,ky:KY7,build:bangKtcbIn},
  {id:'bk',g:'bx',ten:'Bảng kê khối lượng công việc hoàn thành',s:['bx','bk'],tieuDe:'BẢNG KÊ KHỐI LƯỢNG CÔNG VIỆC HOÀN THÀNH',quocHieu:1,ky:['Lập biểu','Đội trưởng','Thủ kho Công ty'],hang:30},
@@ -45,6 +45,37 @@ function bangA1In(){
   groups(calcAll()).forEach(g=>g.kvs.forEach(k=>{const a=k.rows.filter(r=>r.a1q>0);if(!a.length)return;const tong=a.reduce((x,r)=>x+tron(r),0);all+=tong;
     body+=`<tr class="t1"><td></td><td colspan="3">${g.t.name} · ${k.kv}</td></tr>`+a.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.w.name)}</td><td class="r">${vn(tron(r))}</td><td></td></tr>`).join('')+`<tr class="t2"><td></td><td>TỔNG KHU VỰC</td><td class="r">${vn(tong)}</td><td></td></tr>`}));
   return [{ten:'',table:taoBang('<tr><th>STT</th><th>Họ và tên</th><th>Số tiền</th><th class="kn">Ký nhận tiền</th></tr>',body+`<tr class="tot"><td></td><td>TỔNG CỘNG</td><td class="r">${vn(all)}</td><td></td></tr>`)}];
+}
+/* Tổng hợp sản lượng khu vực (BM 09K/KCS-QT8.0): mỗi đội 2 bảng, bảng chính (không gồm A1) và bảng A1 */
+function kvSo(rows){
+  const dc=team(rows[0].w.team).dc,q=k=>rows.reduce((x,r)=>x+r.qk[k],0),qa=sum(rows,'a1q'),a=qa/dc;
+  return {n1:sum(rows,'n1')-a,q1:q('n1'),a,qa,n2:sum(rows,'n2'),q2:q('n2'),dt:sum(rows,'dt'),qdt:q('dt'),dn:sum(rows,'dn'),qdn:q('dn')};
+}
+/* Tháng 11: lấy số đã chốt, cùng cách với màn Tổng hợp */
+function kvSoT11(t,k){
+  const v=(T11.kv[t]||[]).find(x=>x[0]===k),x=v?v.slice(1):[];
+  return Object.fromEntries(Object.entries({n1:0,q1:2,a:3,qa:5,n2:6,q2:8,dt:9,qdt:10,dn:11,qdn:12}).map(([ten,i])=>[ten,x[i]||0]));
+}
+function bangKvIn(){
+  const [y,mm]=S.month.split('-'),cuoiThang=new Date(+y,+mm,0).getDate(),u=user();
+  const pc=(q,n)=>vn(n?q/n*100:0,2)+'%',so=v=>vn(v);
+  const head='<tr><th rowspan="2">Khu vực</th><th colspan="6">Mủ nước (kg)</th><th colspan="2">Mủ đông, tạp (kg)</th><th colspan="2">Mủ dây (kg)</th><th rowspan="2">Tổng SL QK (kg)</th></tr><tr><th>MN 1</th><th>DRC%</th><th>QK L1</th><th>MN L2</th><th>DRC%</th><th>QK L2</th><th>Nguyên liệu</th><th>QK</th><th>Nguyên liệu</th><th>QK</th></tr>';
+  const o=d=>[so(d.n1),pc(d.q1,d.n1),so(d.q1),so(d.n2),pc(d.q2,d.n2),so(d.q2),so(d.dt),so(d.qdt),so(d.dn),so(d.qdn),so(d.q1+d.q2+d.qdt+d.qdn)].map(v=>`<td class="r">${v}</td>`).join('');
+  const chiA1=d=>({n1:d.a,q1:d.qa,n2:0,q2:0,dt:0,qdt:0,dn:0,qdn:0});
+  return groups(calcAll()).flatMap(g=>{
+    const du=!S.inKv&&g.t.kvs.every(k=>u.all||u.kvs.includes(g.t.id+'|'+k));
+    const ds=g.kvs.map(k=>({kv:k.kv,d:laT11()?kvSoT11(g.t.id,k.kv):kvSo(k.rows)}));
+    const tong=laT11()&&du?kvSoT11(g.t.id,'Tổng'):ds.reduce((a,x)=>{Object.keys(x.d).forEach(k=>a[k]=(a[k]||0)+x.d[k]);return a},{});
+    return [false,true].map(a1=>{
+      const f=a1?chiA1:d=>d,t=f(tong);
+      const body=ds.map(x=>`<tr><td><b>${x.kv.replace('KV','KV ')}</b></td>${o(f(x.d))}</tr>`).join('')+`<tr class="tot"><td>Tổng</td>${o(t)}</tr>`;
+      return {html:`<div class="hd"><div class="l">CÔNG TY TNHH MTV CAO SU CHƯ SÊ</div><div class="m"><b>CỘNG HOÀ XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><br><b>Độc lập - Tự do - Hạnh phúc</b></div><div class="ri"><b>BM 09K/KCS-QT8.0</b></div></div>
+<div class="m tt2"><h4>BẢNG TỔNG HỢP SẢN LƯỢNG KHAI THÁC ĐỘI SX ${esc(g.t.name.toUpperCase())} THÁNG ${mm}/${y}${a1?' A1':''}</h4><b>(Từ ngày 1/${mm} đến ngày ${cuoiThang}/${mm}/${y})</b></div>
+<div class="hd"><div>Đội: <b>${esc(g.t.name)}</b></div></div>
+<div class="m"><b><i>DRC% Đ,T &nbsp;${pc(t.qdt,t.dt)} &nbsp;&nbsp;&nbsp;&nbsp; DRC% D &nbsp;${pc(t.qdn,t.dn)}</i></b></div>
+<div class="bg">${taoBang(head,body).outerHTML}</div>`};
+    });
+  });
 }
 function bangKtcbIn(){
   const out=[],mm=S.month.split('-').reverse().join('/'),rows=ktRows();
@@ -85,7 +116,10 @@ function trangIn(m){
   S.inIn=1;let bang;try{bang=m.build?m.build():bangTuMan(m.s)}finally{S.inIn=0}
   const le=m.le||[8,8,8,8],doiChon=S.team==='all'?'':team(S.team).name;
   const kvChon=S.inKv?S.inKv.split('|')[1]:'',ds=[];
+  const chuKy=()=>`<div class="ky"><div class="ngay">Ngày ……… tháng ……… năm ………</div><div class="roles">${m.ky.map(r=>`<div><b>${r.toUpperCase()}</b><i>(Ký, họ tên)</i></div>`).join('')}</div></div>`;
   bang.forEach((b,bi)=>{
+    /* Biểu tự dựng cả trang (khu vực): mỗi bảng một trang, đủ chữ ký */
+    if(b.html){ds.push({bi,html:b.html+chuKy()});return}
     const t=b.table;if(m.bo0)boCotKhong(t);if(m.kn&&t.tHead&&t.tBodies[0])themKyNhan(t);
     const doi=b.doi||doiChon,tieuDe=b.tieuDe||m.tieuDe;
     const trai=`<div class="l">${m.tren?m.tren+'<br>':''}CÔNG TY TNHH MTV CAO SU CHƯ SÊ<br>${doi?'ĐỘI SẢN XUẤT CAO SU '+esc(doi.replace('Đội ','').toUpperCase()):'TẤT CẢ CÁC ĐỘI'}<br>${b.kv||kvChon?'KHU VỰC '+(b.kv||kvChon).replace('KV',''):'TẤT CẢ KHU VỰC'}</div>`;
@@ -95,7 +129,7 @@ function trangIn(m){
     const duoiHd=m.quocHieu?`<div class="m tt2"><h4>${tieuDe}</h4>${phu}</div>`:'';
     const phan=chiaTrang(t,m.hang||15);
     phan.forEach((tb,i)=>{const cuoi=i===phan.length-1&&(m.build||bi===bang.length-1);
-      ds.push({bi,html:`<div class="hd">${trai}${giua}${phai}</div>${duoiHd}<div class="bg">${tb}</div>${cuoi&&(m.id==='cc'||m.id==='gcc')?`<div class="kh"><b>Ký hiệu chấm công:</b> ${(m.id==='cc'?[['SP','Lương sản phẩm']]:CODES.slice(1)).map(([k,l])=>`- ${l}: <b>${k}</b>`).join('; &nbsp;')}</div>`:''}${cuoi&&m.ky.length?`<div class="ky"><div class="ngay">Ngày ……… tháng ……… năm ………</div><div class="roles">${m.ky.map(r=>`<div><b>${r.toUpperCase()}</b><i>(Ký, họ tên)</i></div>`).join('')}</div></div>`:''}`})});
+      ds.push({bi,html:`<div class="hd">${trai}${giua}${phai}</div>${duoiHd}<div class="bg">${tb}</div>${cuoi&&(m.id==='cc'||m.id==='gcc')?`<div class="kh"><b>Ký hiệu chấm công:</b> ${(m.id==='cc'?[['SP','Lương sản phẩm']]:CODES.slice(1)).map(([k,l])=>`- ${l}: <b>${k}</b>`).join('; &nbsp;')}</div>`:''}${cuoi&&m.ky.length?chuKy():''}`})});
   });
   const rong=m.doc?210:297,cao=m.doc?297:210;
   return {m,le,rong,cao,ds};
