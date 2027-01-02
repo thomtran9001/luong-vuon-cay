@@ -248,7 +248,18 @@ function inVua(){
   x.style.zoom='';
   const rong={};trang.forEach(tr=>{const t=tr.querySelector('.bg table');t.style.zoom='';t.style.width='1px';rong[tr.dataset.bi]=Math.max(rong[tr.dataset.bi]||0,t.offsetWidth)});
   trang.forEach(tr=>{const t=tr.querySelector('.bg table'),cs=getComputedStyle(tr),co=tr.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),z=Math.min(1,Math.floor(co/rong[tr.dataset.bi]*1000)/1000);t.style.zoom=z;t.style.width=Math.floor(co/z)+'px'});
+  gianDong(x,trang);
   x.style.zoom=Math.min(1,Math.floor(x.clientWidth/trang[0].offsetWidth*1000)/1000);
+}
+/* Trang ít người thì tăng độ cao dòng cho vừa tờ giấy; các trang cùng một bảng cao bằng nhau */
+const CAO_DONG_TOI_DA=30; /* px trên giấy, khoảng 8 mm */
+function gianDong(x,trang){
+  const cao=(x.dataset.doc==='1'?297:210)*96/25.4,them={},dong=tr=>[...tr.querySelectorAll('.bg tbody tr')];
+  trang.forEach(tr=>{dong(tr).forEach(r=>r.style.height='');tr.style.minHeight='0'});
+  trang.forEach(tr=>{const n=dong(tr).length;if(!n)return;const du=(cao-tr.getBoundingClientRect().height-12)/n,bi=tr.dataset.bi;them[bi]=Math.max(0,Math.min(them[bi]??du,du))});
+  trang.forEach(tr=>{const z=+tr.querySelector('.bg table')?.style.zoom||1,e=them[tr.dataset.bi]||0;
+    const h=dong(tr).map(r=>{const v=r.getBoundingClientRect().height;return Math.max(v,Math.min(v+e,CAO_DONG_TOI_DA))/z});
+    dong(tr).forEach((r,i)=>r.style.height=h[i]+'px');tr.style.minHeight=(x.dataset.doc==='1'?297:210)+'mm'});
 }
 const saveBarGoc=saveBar;saveBar=function(){saveBarGoc();inVua()};
 document.addEventListener('click',e=>{
